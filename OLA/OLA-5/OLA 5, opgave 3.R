@@ -439,3 +439,4 @@ laaneberegner(ansatte = 6,   soliditet = 25, alder = 18, sektor = "Byggeri")    
 laaneberegner(ansatte = 250, soliditet = 55, alder = 45, sektor = "Transport")  # stor transportvirksomhed
 
 # Interaktiv udgave med skydeknapper: se filen "beregner_app.R"
+
