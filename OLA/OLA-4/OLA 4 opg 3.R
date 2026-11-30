@@ -66,7 +66,7 @@ lomax=4.305954
 #currentDF=as.data.frame(currentDF)
 # kalder funktionen SetColnames der sætter kolonnenavnene
 #currentDF <- SetColnames(currentDF)
-#saveRDS(currentDF, "currentDF3.rds")
+#saveRDS(currentDF, "fly_fuckery/currentDF4.rds")
 
 # Find hvilke lande der har fly i luften
 tabel_data <- as.data.frame(table(currentDF$origin_country))
@@ -114,18 +114,20 @@ MapPlot(circ_fly)
 
 # Udkommenteret så vi ikke løber tør for tokens
 # gem tracks for alle fly
-#fly_liste <- list()
+#fly_data <- list()
 #for (i in 1:length(icaov)){
 #  url_tracks <- paste0(queryT,"?icao24=",icaov[i], "&time=0")
-#  res <- GET(url_tracks,add_headers(Authorization = paste("Bearer", token)))
-#  if (res$status_code == 200){
-#     resretval <- fromJSON(content(res, as="text", encoding = "UTF-8"))
-#     fly <- as.data.frame(resretval)
-#     colnames(fly) <- colnames(circ_fly)
-#     fly_liste <- c(fly_liste, list(fly))
-#  }
+#  tryCatch({
+#    res <- GET(url_tracks,add_headers(Authorization = paste("Bearer", token)))
+#    if (res$status_code == 200){
+#      resretval <- fromJSON(content(res, as="text", encoding = "UTF-8"))
+#      fly <- as.data.frame(resretval)
+#      colnames(fly) <- colnames(circ_fly[1:10])
+#      fly_data <- c(fly_data, list(fly))
+#    }
+#  }, error = function(e) NULL)
 #}
-#saveRDS(fly_liste, "fly_liste2.rds")
+#saveRDS(fly_data, "fly_fuckery/fly_liste3.rds")
 
 # =====================================================================
 # 5. Find alle cirkulerende fly
@@ -191,6 +193,7 @@ sus_fly <- dataframe[dataframe$isOff == 1,]
 saveRDS(sus_fly, "fly_fuckery/sus_fly.rds")
 readRDS("fly_fuckery/sus_fly.rds")
 
+MapPlot(fly_circle[[1]])
 
 
 
