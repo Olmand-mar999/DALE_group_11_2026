@@ -10,7 +10,7 @@ source("util.R")
 
 library(ggplot2)
 library(dplyr)
-library(rvest)
+library(rvest) # bruges til read_html i colnames funktion
 
 # hent flydata eksempel og gemte rds fly
 circ_fly <- readRDS("fly_fuckery/circMT.rds")
