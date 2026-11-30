@@ -10,7 +10,7 @@ source("util.R")
 
 library(ggplot2)
 library(dplyr)
-library(leaflet)
+library(rvest)
 
 # hent flydata eksempel og gemte rds fly
 circ_fly <- readRDS("fly_fuckery/circMT.rds")
