@@ -6,7 +6,7 @@ library(readr)
 library(dplyr)
 library(RMariaDB)
 library(DBI)
-distance <- read_csv("C:/Users/Bruger/OneDrive/Dokumenter/Dataanalyse/R/DALE_group_11_2026/OLA/OLA-5/distance opgave 1.csv")
+distance <- read_csv("distance opgave 1.csv")
 
 # ============================================================
 # Hvor mange "mennesker" har passeret sensoren
@@ -73,4 +73,5 @@ dataframe <- data.frame(
 # indsæt værdier i tabellen
 dbWriteTable(afstand, "measurements", dataframe, append = T)
 
+dbDisconnect(afstand)
 # tabellen kan nu ses i mysql i serveren
