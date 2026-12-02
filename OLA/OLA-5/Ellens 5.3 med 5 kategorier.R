@@ -1,7 +1,6 @@
 # =============================================================================
-# 0. OPSÆTNING
+# 0. Kode og funktioner til plot der bruges senere
 # =============================================================================
-library(ordinal)
 
 # ---- Farver (kun brun og lyserød) -------------------------------------------
 # Negative svar = brune nuancer, positive svar = lyserøde nuancer.
@@ -26,9 +25,7 @@ tekstfarve <- c("Meget dårlige" = "white",
                 "Meget gode"    = "white")
 
 
-# ---- Hjælpefunktion: baggrund med firkanter (gitter) ------------------------
-# Tegner lyserøde gitterlinjer på hvid baggrund, så plottet får "firkanter"
-# bagved. Kaldes efter et tomt plot og før søjlerne tegnes.
+#Hjælpefunktion: baggrund med firkanter
 baggrund <- function(antal_lodrette = 12, farve = "#EBC9C5") {
   u <- par("usr")                                   # plottets kanter: x1, x2, y1, y2
   abline(h = axTicks(2), col = farve, lwd = 1)      # vandrette linjer ved y-akse-tallene
@@ -36,76 +33,66 @@ baggrund <- function(antal_lodrette = 12, farve = "#EBC9C5") {
          col = farve, lwd = 1)                      # lodrette linjer
 }
 
-# ---- Indlæs data ------------------------------------------------------------
-# fileEncoding = "latin1" sørger for, at æ, ø og å bliver læst korrekt.
-# check.names = FALSE beholder de originale kolonnenavne med mellemrum.
+# =============================================================================
+# 1. Indlæs data og gem relevante variable. Find fordelingen af svar
+# =============================================================================
 
-#df <- read.csv2(fil, fileEncoding = "latin1", check.names = FALSE)
-
-# Ellens import af fil for at det virker. Må gerne laves om
+library(ordinal)
 library(readxl)
+library(stringr)
+
+#Indlæs data
 df <- read_excel("C:/Users/Bruger/OneDrive/Dokumenter/Dataanalyse/R/DALE_group_11_2026/OLA/OLA-5/regnskaber.xlsx")
 
-# ---- Svarvariablen ----------------------------------------------------------
-# Spørgsmålet ligger i datasættets første kolonne.
-# trimws() fjerner eventuelle mellemrum før/efter teksten.
-#svar_raa <- trimws(df[[1]])
+# Første række indeholder det spørgsmål vi vil have svarene på
 svar_raa <- df[,1]
 
 # Se hvilke svar der findes, og hvor mange af hver
 table(svar_raa)
 
 # 22 virksomheder har svaret "Dårlig" i stedet for "Dårlige".
-# Det er samme svar, så de slås sammen:
+# Dårlig sættes lig Dårlige, så de 2 valgmuligheder slås sammen
 svar_raa[svar_raa == "Dårlig"] <- "Dårlige"
+
+# OBS: Datasættets nyeste regnskaber er fra 2021, men 2021-tallene mangler
+# for ca. 89 % af virksomhederne. Derfor bruges regnskabstal fra 2020.
+
+# Etableringsår. Står som de første 4 characters. Skal være numeric for at udregne alderen
+etab_aar <- as.numeric(substr(df$Etableringsdato, 1,4))
+
+# Saml de variable, vi skal bruge, i én ny og overskuelig data.frame.
+
+# ---- Valg af forklarende variable (inspireret af artiklerne) ---------------
+#  - Soliditetsgrad: høj egenkapitalandel = mindre risiko for banken
+#  - Afkastningsgrad: virksomheder der tjener penge er mere kreditværdige
+#  - Størrelse (log antal ansatte): større virksomheder har bedre adgang
+#  - Alder: ældre virksomheder har længere historik over for banken
+#  - Sektor: industri, transport og byggeri
+
+data <- data.frame(
+  svar      = svar_raa,
+  soliditet = df[,"Soliditetsgrad 2020 (%)"],    # egenkapital / aktiver i %
+  afkast    = df[,"Afkastningsgrad 2020 (%)"],   # resultat / aktiver i %
+  ansatte   = df[,"Antal ansatte Cvr-nr."],
+  alder     = 2026 - etab_aar             # virksomhedens alder i 2026
+  #sektor    = sektor
+)
+colnames(data) <- c("svar", "soliditet", "afkast", "ansatte", "alder")
+
+summary(data)   # hurtigt overblik: min, max, median og manglende værdier (NA)
 
 # Den rigtige rækkefølge fra dårligst til bedst.
 # "Ved ikke" er ikke med, fordi det ikke hører hjemme på skalaen.
 niveauer <- c("Meget dårlige", "Dårlige", "Neutrale", "Gode", "Meget gode")
 
-
-# ---- Forklarende variable ---------------------------------------------------
-analyse_aar <- 2026   # vi ser på virksomhederne fra 2026
-
-# OBS: Datasættets nyeste regnskaber er fra 2021, men 2021-tallene mangler
-# for ca. 89 % af virksomhederne. Derfor bruges regnskabstal fra 2020.
-
-# Etableringsår: datoen står som "dd-mm-åååå" -> lav om til dato -> tag året
-etab_aar <- as.numeric(format(as.Date(df$Etableringsdato, format = "%d-%m-%Y"), "%Y"))
-
-# Branchekoden skal anvendes i hjemmesiden vi laver
-# Branchekoden er 6 cifre. De første 2 cifre fortæller hovedbranchen.
-# sprintf("%06d", ...) sikrer foranstillede nuller, fx 25110 -> "025110"
-branche2 <- as.numeric(substr(sprintf("%06d", as.integer(df[["Branchekode primær"]])), 1, 2))
-
-# Inddel i sektorer ud fra branchekoden (Danmarks Statistiks DB07):
-#   10-33 = Industri, 41-43 = Byggeri, 49-53 = Transport, resten = Øvrige
-sektor <- rep("Øvrige", nrow(df))
-sektor[branche2 >= 10 & branche2 <= 33] <- "Industri"
-sektor[branche2 >= 41 & branche2 <= 43] <- "Byggeri"
-sektor[branche2 >= 49 & branche2 <= 53] <- "Transport"
-
-# Saml de variable, vi skal bruge, i én ny og overskuelig data.frame
-data <- data.frame(
-  svar_raa  = svar_raa,
-  soliditet = df[["Soliditetsgrad 2020 (%)"]],    # egenkapital / aktiver i %
-  afkast    = df[["Afkastningsgrad 2020 (%)"]],   # resultat / aktiver i %
-  ansatte   = df[["Antal ansatte Cvr-nr."]],
-  alder     = analyse_aar - etab_aar,             # virksomhedens alder i 2026
-  sektor    = sektor
-)
-
-colnames(data)[1] <- "svar_raa"
-summary(data)   # hurtigt overblik: min, max, median og manglende værdier (NA)
+# R sorterer alfabetisk, factor gør vi selv bestemmer rækkefølgen
+antal  <- table(factor(data$svar, levels = c(niveauer, "Ved ikke")))
+# prop giver fordeling i %
+andele <- prop.table(antal)
 
 # =============================================================================
-# 1. OPGAVE 3.1 – FORDELINGEN AF SVARENE
+# 2. OPGAVE 3.1 – Plot af fordelingen af svar
 # =============================================================================
-
-# factor() med levels sikrer, at søjlerne kommer i den rigtige rækkefølge
-# (ellers ville R sortere dem alfabetisk).
-antal  <- table(factor(data$svar_raa, levels = c(niveauer, "Ved ikke")))
-andele <- prop.table(antal)     # antal -> andele (summer til 1)
 
 # barplot() returnerer søjlernes x-positioner (bp), så vi kan sætte tekst over
 # Trin 1: tomt plot (usynlige søjler), så akserne bliver sat op
@@ -142,114 +129,59 @@ mtext(kilde, side = 1, adj = 0, line = 4, cex = 0.7, col = "#6B4334")
 
 
 # =============================================================================
-# 2. OPGAVE 3.2 – CUMULATIVE LINK MODEL
+# 3. OPGAVE 3.2 – CUMULATIVE LINK MODEL
 # =============================================================================
 # En CLM bruges, når svaret er ORDNET (har en rækkefølge), men afstanden
 # mellem kategorierne ikke er et tal. Modellen beregner, hvordan de
 # forklarende variable påvirker oddsen for at svare i en mere positiv kategori.
 
-# ---- Hjælpefunktion: trim ekstreme værdier ---------------------------------
-# Nogle nøgletal er meget ekstreme (fx soliditet på -1000 %). For at enkelte
-# outliers ikke skal styre modellen, sættes alt under 1 %-percentilen til
-# 1 %-percentilen og alt over 99 %-percentilen til 99 %-percentilen.
-# (Det kaldes winsorisering.)
-trim <- function(x, p = c(0.01, 0.99)) {
-  q <- quantile(x, p, na.rm = TRUE)   # find 1 %- og 99 %-percentilen
-  pmin(pmax(x, q[1]), q[2])           # klip værdier udenfor
-}
-
-
 # ---- Klargør data til modellen ---------------------------------------------
 # Behold kun svar på skalaen (dvs. fjern "Ved ikke")
-model_data <- data[data$svar_raa %in% niveauer, ]
+model_data <- data[data$svar %in% niveauer, ]
 
-# ordered = TRUE fortæller R, at kategorierne har en rækkefølge
-model_data$svar <- factor(model_data$svar_raa, levels = niveauer, ordered = TRUE)
-
-model_data$soliditet <- trim(model_data$soliditet)
-model_data$afkast    <- trim(model_data$afkast)
+# ordered = TRUE fortæller R, at kategorierne har en rækkefølge. Er nødvendigt for clm
+model_data$svar <- factor(model_data$svar, levels = niveauer, ordered = TRUE)
 
 # Log af antal ansatte: forskellen på 5 og 10 ansatte betyder mere end
 # forskellen på 1000 og 1005. Log gør effekten "pr. procent større".
 model_data$log_ansatte <- log(model_data$ansatte)
 
 # Byggeri sættes som referencegruppe, så de andre sektorer sammenlignes med den
-model_data$sektor <- relevel(factor(model_data$sektor), ref = "Byggeri")
+#model_data$sektor <- relevel(factor(model_data$sektor), ref = "Byggeri")
 
-# Fjern virksomheder med manglende værdier i de variable, vi bruger
-model_data <- model_data[complete.cases(model_data[, c("soliditet", "afkast", "alder")]), ]
-
-
-# ---- Valg af forklarende variable (inspireret af artiklerne) ---------------
-#  - Soliditetsgrad: høj egenkapitalandel = mindre risiko for banken
-#  - Afkastningsgrad: virksomheder der tjener penge er mere kreditværdige
-#  - Størrelse (log antal ansatte): større virksomheder har bedre adgang
-#  - Alder: ældre virksomheder har længere historik over for banken
-#  - Sektor: industri, transport og byggeri
-
+# Fjern rækker med manglende data
+model_data <- na.omit(model_data)
 
 # ---- Byg modellerne trin for trin ------------------------------------------
 # link = "logit" giver en ordinal logistisk regression (proportional odds)
-m0 <- clm(svar ~ 1, data = model_data, link = "logit")            # nulmodel (ingen variable)
-m1 <- clm(svar ~ soliditet, data = model_data, link = "logit")
-m2 <- clm(svar ~ soliditet + afkast, data = model_data, link = "logit")
-m3 <- clm(svar ~ soliditet + afkast + log_ansatte + alder + sektor,
-          data = model_data, link = "logit")                       # fuld model
-
-summary(m3)
-# Sådan læses summary():
-#  - Coefficients: positiv Estimate = mere positivt svar (bedre lånemuligheder)
-#  - Pr(>|z|): p-værdi. Under 0,05 = signifikant effekt
-#  - Threshold coefficients: "skillelinjerne" mellem svarkategorierne
-
-
-# ---- Sammenlign modellerne --------------------------------------------------
-# anova() laver likelihood-ratio tests: forbedrer hver ny model den forrige?
-anova(m0, m1, m2, m3)
-
-# AIC: jo lavere, jo bedre model (straffer for mange variable)
-AIC(m0, m1, m2, m3)
-
-# drop1(): hvad sker der, hvis vi fjerner én variabel ad gangen?
-# Ikke-signifikant p-værdi = variablen bidrager ikke og kan fjernes.
-drop1(m3, test = "Chi")   # afkastningsgrad er ikke signifikant (p = 0,17)
-
-
-# ---- Endelig model: uden afkastningsgrad -----------------------------------
-m4 <- clm(svar ~ soliditet + log_ansatte + alder + sektor,
+# Vi laver modellen ud fra alle de variable vi vurderede som signifikante
+model_original <- clm(svar ~ soliditet + afkast + log_ansatte + alder,
           data = model_data, link = "logit")
 
-anova(m4, m3)   # ingen signifikant forskel -> den simple model foretrækkes
-summary(m4)
+# summary viser afkastningsgraden ikke er signifikant. Den fjernes fra modellen
+# Det vurderes den til at være siden estimatet er negativt.
+summary(model_original)
 
+# ny model med de signifikante variable
+model <- clm(svar ~ soliditet + log_ansatte + alder,
+             data = model_data, link = "logit")
+summary(model)
 
-# ---- Odds ratios ------------------------------------------------------------
-# exp(koefficient) = odds ratio (OR)
-#   OR > 1: højere værdi giver større odds for et mere positivt svar
-#   OR < 1: højere værdi giver mindre odds for et mere positivt svar
-# confint() giver 95 %-konfidensintervaller. Indeholder intervallet ikke 1,
-# er effekten signifikant.
-round(exp(cbind(OR = coef(m4)[names(m4$beta)], confint(m4))), 3)
-# Eksempel på fortolkning:
-#   soliditet OR = 1,007 -> hvert procentpoint højere soliditet øger oddsen
-#   for et mere positivt svar med ca. 0,7 %
-
-
-# ---- Test af modellens antagelse -------------------------------------------
-# CLM antager "proportional odds": at en variabel har samme effekt ved alle
-# svartrin (fx både fra Dårlige -> Neutrale og fra Gode -> Meget gode).
-# Signifikant p-værdi = antagelsen holder IKKE for den variabel.
-nominal_test(m4)   # antagelsen holder ikke for log_ansatte
 
 
 # ---- Udvidet model: partial proportional odds ------------------------------
 # nominal = ~ log_ansatte lader størrelse have sin egen effekt ved hvert
 # svartrin, mens de øvrige variable stadig har én fælles effekt.
-m5 <- clm(svar ~ soliditet + alder + sektor, nominal = ~ log_ansatte,
+model_ansatte <- clm(svar ~ soliditet + alder, nominal = ~ log_ansatte,
           data = model_data, link = "logit")
 
-anova(m4, m5)   # signifikant -> m5 passer bedre til data
-summary(m5)
+# model_ansatte er statistisk signifikant
+anova(model, model_ansatte)
+summary(model_ansatte)
+summary(model)
+
+# Siden ansatte har den største z-værdi samt model_ansatte er statistisk signifikant
+# går vi med den som at have den største betydning og laver vores analyser ud fra den variabel
 
 
 # ---- Forudsagte sandsynligheder ---------------------------------------------
@@ -258,13 +190,11 @@ summary(m5)
 nye_data <- data.frame(
   soliditet   = median(model_data$soliditet),
   log_ansatte = log(c(5, 10, 25, 50, 100, 250)),
-  alder       = median(model_data$alder),
-  sektor      = factor("Byggeri", levels = levels(model_data$sektor))
+  alder       = median(model_data$alder)
 )
 
-pred <- predict(m4, newdata = nye_data, type = "prob")$fit
-round(cbind(ansatte = exp(nye_data$log_ansatte), pred), 3)
-# Fx: 5 ansatte -> 6 % "Meget gode", 250 ansatte -> 68 % "Meget gode"
+# predict giver sandsynligheden for de forskellige svartyper ved forskellige niveauer af ansatte
+pred <- predict(model, newdata = nye_data, type = "prob")$fit
 
 
 # =============================================================================
@@ -272,9 +202,6 @@ round(cbind(ansatte = exp(nye_data$log_ansatte), pred), 3)
 # =============================================================================
 
 # ---- Hjælpefunktion: stablet 100 %-søjlediagram ----------------------------
-# Funktionen tegner ét diagram, hvor hver søjle er en gruppe (fx antal
-# ansatte), og farverne viser, hvordan svarene fordeler sig i gruppen.
-# Den bruges to gange nedenfor, så koden ikke skal skrives to gange.
 stablet_plot <- function(gruppe, svar, titel, undertitel, xlab) {
   
   tab <- table(svar, gruppe)                    # rækker = svar, kolonner = grupper
@@ -325,13 +252,12 @@ stablet_plot <- function(gruppe, svar, titel, undertitel, xlab) {
 
 
 # ---- Data til figurerne (uden "Ved ikke") ----------------------------------
-med_svar <- data[data$svar_raa %in% niveauer, ]
-svar_fak <- factor(med_svar$svar_raa, levels = niveauer)
+med_svar <- data[data$svar %in% niveauer, ]
+svar_fak <- factor(med_svar$svar, levels = niveauer)
 
 
 # ---- Figur 3.3: svar efter antal ansatte -----------------------------------
 # Størrelse er den stærkeste forklarende variabel i modellen.
-# cut() deler antal ansatte op i grupper: (4,9] = 5-9 ansatte osv.
 str_gruppe <- cut(med_svar$ansatte,
                   breaks = c(4, 9, 19, 49, 99, Inf),
                   labels = c("5-9", "10-19", "20-49", "50-99", "100+"))
@@ -367,16 +293,15 @@ laaneberegner <- function(ansatte, soliditet, alder, sektor = "Byggeri") {
   ny <- data.frame(
     soliditet   = soliditet,
     log_ansatte = log(ansatte),            # modellen bruger log(ansatte)
-    alder       = alder,
-    sektor      = factor(sektor, levels = levels(model_data$sektor))
+    alder       = alder
   )
   
   # 2) predict() giver sandsynligheden for hvert af de fem svar
-  p <- predict(m4, newdata = ny, type = "prob")$fit[1, ]
+  p <- predict(model, newdata = ny, type = "prob")$fit[1, ]
   names(p) <- niveauer
   
   # 3) Tegn resultatet
-  par(mar = c(5.5, 5, 5, 1), xpd = FALSE)
+  #par(mar = c(5.5, 5, 5, 1), xpd = FALSE)
   barplot(100 * p, col = NA, border = NA, axes = FALSE, names.arg = "", ylim = c(0, 100))
   baggrund()
   bp <- barplot(100 * p, add = TRUE, col = farver[niveauer], border = NA,
@@ -395,7 +320,5 @@ laaneberegner <- function(ansatte, soliditet, alder, sektor = "Byggeri") {
 }
 
 # ---- Prøv beregneren --------------------------------------------------------
-laaneberegner(ansatte = 6,   soliditet = 25, alder = 18, sektor = "Byggeri")    # lille byggefirma
-laaneberegner(ansatte = 250, soliditet = 55, alder = 45, sektor = "Transport")  # stor transportvirksomhed
-
-# Interaktiv udgave med skydeknapper: se filen "beregner_app.R"
+laaneberegner(ansatte = 6,   soliditet = 25, alder = 18)
+laaneberegner(ansatte = 250, soliditet = 55, alder = 45)
