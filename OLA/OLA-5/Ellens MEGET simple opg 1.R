@@ -6,7 +6,7 @@ library(readr)
 library(dplyr)
 library(RMariaDB)
 library(DBI)
-distance <- read_csv("distance opgave 1.csv")
+distance <- read_csv("distance_opgave_1_rettet.csv")
 
 # ============================================================
 # Hvor mange "mennesker" har passeret sensoren
@@ -22,12 +22,28 @@ dist_new$date[1]
 # Gemmer en ny dataframe der fjerner alle NA værdier. Bruges til plot
 dist_test <- na.omit(distance)
 
-# Finder middelværdien alle afstande for hvert af minutterne med målinger
-# Viser hvornår der har været mennesker
-people <- aggregate(distance_cm ~ time, data = dist_test, FUN = mean)
+# Beregn tidsforskel mellem observationer (i sekunder)
+tidsforskel <- c(0, diff(dist_test$time))
+
+# Opret grupper. cumsum er kumulativ sum
+dist_test$person <- cumsum(tidsforskel > 25) + 1
+
+dist_test[1,]
 
 # lav LANGT bedre plot
-plot(people$time, people$distance_cm)
+plot(dist_test$time, dist_test$distance_cm)
+
+library(ggplot2)
+
+ggplot(dist_test, aes(x = time, y = distance_cm, group = person)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    x = "Tid",
+    y = "Distance (cm)",
+    title = "Distance målt for hver person"
+  ) +
+  theme_minimal()
 
 # ============================================================
 # Lav create statement til sql server
