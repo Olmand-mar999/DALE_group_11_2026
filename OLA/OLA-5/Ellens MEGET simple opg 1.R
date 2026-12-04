@@ -67,7 +67,8 @@ test_data2$interval <- "Interval 2"
 dist_test <- rbind(test_data1, test_data2)
 
 # Der laves nu et loop, der samler alle TRUE målinger der kommer i træk,
-# som den samme måling, hvis der er mindre end 10 cm mellem målingerne
+# som den samme måling, hvis der er mindre end 12 cm mellem målingerne
+# grunden til 12, er at der var nogen der havde lige præcis 10,5 cm mellem sig
 samlet_data <- data.frame()
 i <- 1
 
