@@ -115,7 +115,8 @@ ggplot(
     x = "Tidspunkt",
     y = "Distance (cm)",
     title = "Distance målt for hver person",
-    color = "Tidsinterval"
+    color = "Tidsinterval",
+    caption = "kilde: Arduino, sensor, wulf sql dump og egne beregninger"
   ) +
   theme_minimal() +
   theme(
