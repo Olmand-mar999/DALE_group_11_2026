@@ -69,9 +69,9 @@ bilbasen_df$raekkevidde <- ifelse(grepl("[0-9]+ km rækkevidde", bilbasen_df$det
 
 
 wc <- dbConnect(MariaDB(),
-              host = "16.192.170.44",
-              user = "remote",
-              password = "Kurtwerner123!",
+              host = "localhost",
+              user = "root",
+              password = "kurtwerner",
               db = "bilbasen",
               port = "3306")
 
