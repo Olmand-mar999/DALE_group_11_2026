@@ -2,8 +2,6 @@ library(chromote)
 library(rvest)
 library(stringr)
 library(dplyr)
-library(logr)
-library(dplyr)
 library(RMariaDB)
 library(DBI)
 
