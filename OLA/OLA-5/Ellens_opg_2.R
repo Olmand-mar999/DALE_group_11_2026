@@ -4,18 +4,49 @@ library(stringr)
 library(dplyr)
 library(RMariaDB)
 library(DBI)
+library(logr)
+
+# Opret logmappe, hvis den ikke eksisterer
+if (!dir.exists("logs")) {
+  dir.create("logs")
+}
+
+# Navngiv logfil efter dato
+logfil <- paste0(
+  "logs/bilbasen_",
+  format(Sys.time(), "%Y-%m-%d_%H-%M-%S"),
+  ".log"
+)
+
+log_open(logfil)
+
+# Starttidspunkt
+start_tid <- Sys.time()
+
+log_print("======================================")
+log_print("Bilbasen scraper startet")
+log_print(paste("Starttidspunkt:", start_tid))
+log_print("======================================")
 
 baseurl <- "https://www.bilbasen.dk/brugt/bil/vw?fuel=3&includeengroscvr=true&includeleasing=false&page="
+
+log_print("Starter webscraping")
+log_print(paste("Base URL:", baseurl))
+
 
 options(chromote.headless = FALSE)
 browser_sesh <- ChromoteSession$new()
 
 side_url <- str_c(baseurl, 2)
+log_print(paste("Henter side:", side_url))
+
 browser_sesh$Page$navigate(side_url)
 Sys.sleep(sample(3:7,1,replace = F))
 side_data <- browser_sesh$Runtime$evaluate("document.documentElement.outerHTML")$result$value
 
 browser_sesh$close()
+
+log_print("Webscraping gennemført")
 
 # Funktion der laver én dataframe ud fra én sides HTML
 lav_df <- function(html_tekst) {
@@ -41,6 +72,11 @@ df_liste <- lav_df(side_data)
 
 # gem alle unikke biler
 bilbasen_df <- unique(df_liste)
+
+log_print(paste(
+  "Antal unikke biler hentet:",
+  nrow(bilbasen_df)
+))
 
 # ID: tallet til sidst i linket ".../58-pro-performance-family-5d/7031939" -> 7031939
 bilbasen_df$id <- as.numeric(sub(".*/([0-9]+).*", "\\1", bilbasen_df$link))
@@ -74,6 +110,8 @@ wc <- dbConnect(MariaDB(),
               password = "kurtwerner",
               db = "bilbasen",
               port = "3306")
+
+log_print("Databaseforbindelse oprettet")
 
 
 # ============================================================
@@ -110,6 +148,11 @@ nye_forhandlere <- bilbasen_df %>%
     eksisterende_forhandlere,
     by = c("logo" = "logo_link")
   )
+
+log_print(paste(
+  "Nye forhandlere fundet:",
+  nrow(nye_forhandlere)
+))
 
 # Indsæt kun nye forhandlere
 if (nrow(nye_forhandlere) > 0) {
@@ -154,6 +197,11 @@ nye_biler <- bilbasen_df %>%
     eksisterende_biler,
     by = c("id" = "car_id")
   )
+
+log_print(paste(
+  "Nye biler fundet:",
+  nrow(nye_biler)
+))
 
 # Indsæt nye biler i bil-tabellen
 if (nrow(nye_biler) > 0) {
@@ -218,6 +266,10 @@ nye_priser <- bilbasen_df %>%
     sold = 0
   )
 
+log_print(paste(
+  "Nye prisregistreringer:",
+  nrow(nye_priser)
+))
 
 # ============================================================
 # 7. Find solgte biler
@@ -239,6 +291,10 @@ solgte_priser <- seneste_priser %>%
     sold = 1
   )
 
+log_print(paste(
+  "Solgte biler registreret:",
+  nrow(solgte_priser)
+))
 
 # ============================================================
 # 8. Indsæt nye priser og solgte biler
@@ -270,6 +326,11 @@ if (nrow(nye_priser) > 0) {
 # ============================================================
 # 9. Afslut
 # ============================================================
+
+log_print("======================================")
+log_print("Bilbasen scraper afsluttet")
+
+log_close()
 
 cat("Nye forhandlere:", nrow(nye_forhandlere), "\n")
 cat("Nye biler:", nrow(nye_biler), "\n")
