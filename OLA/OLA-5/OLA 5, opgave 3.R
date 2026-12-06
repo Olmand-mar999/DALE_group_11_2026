@@ -1,6 +1,6 @@
 ###############################################################################
 #  OLA 5 – Opgave 3: Spørgeskema og Cumulative Link Models
-#  Gruppe 11 – Ellen, Emma, Marcus og Yusuf
+#  Gruppe 11 – Ellen, Emma, Marcus
 #
 #  Spørgsmål: "Hvordan ser du mulighederne for at låne penge til din virksomhed?"
 #

@@ -3,7 +3,7 @@
 # Gruppe 11
 #
 # Sådan bruges den:
-#   1. Kør først hele "opgave3_clm.R" (så m4, farver, baggrund() osv. findes)
+#   1. Kør først hele "opgave3_clm.R" (så m5, farver, baggrund() osv. findes)
 #   2. Kør derefter denne fil – så åbner beregneren i et vindue
 #
 # Shiny er R's pakke til interaktive apps. En app består af to dele:
@@ -15,7 +15,7 @@
 library(shiny)
 
 # Tjek at modellen fra opgave3_clm.R findes
-if (!exists("m4")) stop("Kør først opgave3_clm.R, så modellen m4 findes")
+if (!exists("m5")) stop("Kør først den nyeste opgave3_clm.R, så modellen m5 findes")
 
 
 # ---- Funktion: relevante lånemuligheder ------------------------------------
@@ -147,8 +147,12 @@ ui <- fluidPage(
                  # Antal ansatte skrives ind som et tal (5-1000).
                  # Modellen bruger log(ansatte), men det klarer laaneberegner() selv.
                  numericInput("ans", "Antal ansatte", value = 16, min = 5, max = 1000, step = 1),
+                 # Samlede aktiver (balancen) i mio. kr. Modellen bruger log(balance).
+                 numericInput("aktiver", "Samlede aktiver (mio. kr.)", value = 11, min = 0.5, max = 5000, step = 1),
+                 helpText("Modellen (m5) bruger kun antal ansatte og aktiver."),
+                 hr(),
+                 helpText("Bruges kun til vurderingen af lånetyperne:"),
                  sliderInput("sol", "Soliditetsgrad (%)", min = 8, max = 88, value = 41),
-                 sliderInput("alder", "Virksomhedens alder i 2026 (år)", min = 16, max = 76, value = 27),
                  radioButtons("sektor", "Sektor",
                               choices = c("Byggeri", "Industri", "Transport", "Øvrige"),
                               selected = "Industri", inline = TRUE)
@@ -165,7 +169,7 @@ ui <- fluidPage(
                    class = "kilde"),
                  h4("Kilder"),
                  tags$ul(class = "kilde",
-                         tags$li("Model: egne beregninger på data fra 'regnskaber_industri_transport_byg_5_25000_ansatte_anonym' (spørgsmålet er fiktivt), model m4 estimeret med ordinal::clm()"),
+                         tags$li("Model: egne beregninger på data fra 'regnskaber_industri_transport_byg_5_25000_ansatte_anonym' (spørgsmålet er fiktivt), model m5 (balance + antal ansatte) estimeret med ordinal::clm()"),
                          kilde_links(names(kilder))
                  )
                )
@@ -201,32 +205,38 @@ server <- function(input, output, session) {
     min(max(round(a), 5), 1000)
   })
   
+  # Aktiver holdes mellem 0,5 og 5.000 mio. kr.
+  aktiver <- reactive({
+    a <- input$aktiver
+    if (is.null(a) || is.na(a)) a <- 11
+    min(max(a, 0.5), 5000)
+  })
+  
+  # Sandsynlighederne fra den endelige model m5
+  sandsynlighed <- reactive({
+    ny <- data.frame(log_ansatte = log(ansatte()),
+                     log_balance = log(aktiver() * 1000))   # balancen er i 1.000 kr.
+    p <- predict(m5, newdata = ny, type = "prob")$fit[1, ]
+    names(p) <- niveauer
+    p
+  })
+  
   # Plottet tegnes med laaneberegner() fra opgave3_clm.R.
-  # Den opdateres automatisk, hver gang en skyder flyttes.
+  # Den opdateres automatisk, hver gang et input ændres.
   output$plot <- renderPlot({
-    laaneberegner(ansatte(), input$sol, input$alder, input$sektor)
+    laaneberegner(ansatte(), aktiver())
   })
   
   # Tabel med sandsynlighederne i procent
   output$tabel <- renderTable({
-    ny <- data.frame(soliditet   = input$sol,
-                     log_ansatte = log(ansatte()),
-                     alder       = input$alder,
-                     sektor      = factor(input$sektor, levels = levels(model_data$sektor)))
-    p <- predict(m4, newdata = ny, type = "prob")$fit[1, ]
+    p <- sandsynlighed()
     data.frame(Svar = niveauer,
                Sandsynlighed = paste0(format(round(100 * p, 1), decimal.mark = ","), " %"))
   })
   
   # Relevante lånemuligheder ud fra modellens forudsigelse og virksomhedens profil
   output$laan <- renderTable({
-    ny <- data.frame(soliditet   = input$sol,
-                     log_ansatte = log(ansatte()),
-                     alder       = input$alder,
-                     sektor      = factor(input$sektor, levels = levels(model_data$sektor)))
-    p <- predict(m4, newdata = ny, type = "prob")$fit[1, ]
-    names(p) <- niveauer
-    laanemuligheder(p, ansatte(), input$sol, input$sektor)
+    laanemuligheder(sandsynlighed(), ansatte(), input$sol, input$sektor)
   })
 }
 
