@@ -54,21 +54,26 @@ log_print("Webscraping gennemført")
 
 # Funktion der laver én dataframe ud fra én sides HTML
 lav_df <- function(html_tekst) {
-  side  <- read_html(html_tekst)
-  biler <- html_elements(side, "article[class*='Listing_listing']")   # én pr. bil
-  
-  data.frame(
-    model    = html_text2(html_element(biler, "[class*='Listing_makeModel']")),
-    pris_txt = html_text2(html_element(biler, "[class*='Listing_price']")),
-    detaljer = sapply(biler, function(b) {
+  tryCatch({
+    side  <- read_html(html_tekst)
+    biler <- html_elements(side, "article[class*='Listing_listing']")   # én pr. bil
+    data.frame(
+      model    = html_text2(html_element(biler, "[class*='Listing_makeModel']")),
+      pris_txt = html_text2(html_element(biler, "[class*='Listing_price']")),
+      detaljer = sapply(biler, function(b) {
       paste(html_text2(html_elements(b, "[class*='ListingDetails_listItem']")),
-            collapse = " | ")
-    }),
-    lokation = html_text2(html_element(biler, "[class*='Listing_location']")),
-    link     = html_attr(html_element(biler, "a"), "href"),
-    logo     = sub("\\?.*", "", html_attr(html_element(biler, "img[class*='dealerLogoCard']"), "src")),
-    stringsAsFactors = FALSE
-  )
+              collapse = " | ")
+      }),
+      lokation = html_text2(html_element(biler, "[class*='Listing_location']")),
+      link     = html_attr(html_element(biler, "a"), "href"),
+      logo     = sub("\\?.*", "", html_attr(html_element(biler, "img[class*='dealerLogoCard']"), "src")),
+     stringsAsFactors = FALSE
+   )
+  }, error = function(e) {
+    log_print(paste("FEJL i lav_df:", conditionMessage(e)))
+    return(NULL) # returnerer null, for den side der ikke kunne indlæses. Fortsættes efter det
+    
+  })
 }
 
 # Kør på alle sider og saml til én dataframe
@@ -77,6 +82,13 @@ bilbasen_df <- do.call(rbind, df_liste)
 
 # gem alle unikke biler
 bilbasen_df <- unique(bilbasen_df)
+
+# Sørger for jeg faktisk har biler i mit scrape, ellers vil alle mine biler registreres som solgte  
+if (nrow(bilbasen_df) < 1000) {
+  log_print("FEJL: For få biler hentet. Databaseopdatering afbrudt.")
+  stop("Scrapingresultatet er for lille!")
+}
+
 
 log_print(paste(
   "Antal unikke biler hentet:",
@@ -288,7 +300,7 @@ solgte_priser <- seneste_priser %>%
   transmute(
     car_id = car_id,
     pris = pris,
-    scraped_at = as.Date(bilbasen_df$scrapedate[1]),
+    scraped_at = Sys.Date(),
     sold = 1
   )
 
