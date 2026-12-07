@@ -1,3 +1,5 @@
+setwd("/home/ubuntu/DALE_group_11_2026/OLA/OLA-5")
+
 library(chromote)
 library(rvest)
 library(stringr)
@@ -33,7 +35,7 @@ baseurl <- "https://www.bilbasen.dk/brugt/bil/vw?fuel=3&includeengroscvr=true&in
 log_print("Starter webscraping")
 log_print(paste("Base URL:", baseurl))
 
-options(chromote.headless = FALSE)
+options(chromote.headless = T)
 browser_sesh <- ChromoteSession$new()
 
 alle_sider <- list() 
@@ -70,7 +72,7 @@ lav_df <- function(html_tekst) {
 }
 
 # Kør på alle sider og saml til én dataframe
-df_liste <- lapply(alle_sider_fra_Bilbasen_VW, lav_df)
+df_liste <- lapply(alle_sider, lav_df)
 bilbasen_df <- do.call(rbind, df_liste)
 
 # gem alle unikke biler
