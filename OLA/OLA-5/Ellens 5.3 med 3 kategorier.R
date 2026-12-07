@@ -37,7 +37,7 @@ library(readxl)
 library(stringr)
 
 #Indlæs data
-df <- read_excel("C:/Users/Bruger/OneDrive/Dokumenter/Dataanalyse/R/DALE_group_11_2026/OLA/OLA-5/regnskaber.xlsx")
+df <- read_excel("regnskaber.xlsx")
 
 # Første række indeholder det spørgsmål vi vil have svarene på
 svar_raa <- df[,1]
