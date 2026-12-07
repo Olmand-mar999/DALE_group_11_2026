@@ -1,5 +1,3 @@
-setwd("/home/ubuntu/DALE_group_11_2026/OLA/OLA-5")
-
 library(chromote)
 library(rvest)
 library(stringr)
@@ -9,15 +7,20 @@ library(DBI)
 library(logr)
 
 # Opret logmappe, hvis den ikke eksisterer
-if (!dir.exists("logs")) {
-  dir.create("logs")
+logmappe <- "/home/ubuntu/scrape_logs"
+
+if (!dir.exists(logmappe)) {
+  dir.create(logmappe, recursive = TRUE)
 }
 
-# Navngiv logfil efter dato
-logfil <- paste0(
-  "logs/bilbasen_",
-  format(Sys.time(), "%Y-%m-%d_%H-%M-%S"),
-  ".log"
+# Navngiv logfil efter dato og tidspunkt
+logfil <- file.path(
+  logmappe,
+  paste0(
+    "bilbasen_",
+    format(Sys.time(), "%Y-%m-%d_%H-%M-%S"),
+    ".log"
+  )
 )
 
 log_open(logfil)
