@@ -139,15 +139,30 @@ eksisterende_forhandlere <- dbGetQuery(wc, "
   SELECT * FROM forhandler
 ")
 
+log_print(paste(
+  "Eksisterende forhandlere hentet fra databasen:",
+  nrow(eksisterende_forhandlere)
+))
+
 # Eksisterende biler
 eksisterende_biler <- dbGetQuery(wc, "
   SELECT * FROM biler
 ")
 
+log_print(paste(
+  "Eksisterende biler hentet fra databasen:",
+  nrow(eksisterende_biler)
+))
+
 # Hele prishistorikken
 eksisterende_priser <- dbGetQuery(wc, "
   SELECT * FROM bil_priser
 ")
+
+log_print(paste(
+  "Eksisterende prisregistreringer hentet fra databasen:",
+  nrow(eksisterende_priser)
+))
 
 
 # ============================================================
@@ -342,6 +357,22 @@ if (nrow(nye_priser) > 0) {
 
 log_print("======================================")
 log_print("Bilbasen scraper afsluttet")
+
+antal_biler_efter <- dbGetQuery(
+  wc,
+  "SELECT COUNT(*) AS antal FROM biler"
+)$antal
+
+log_print(paste(
+  "Biler i databasen efter opdatering:",
+  antal_biler_efter
+))
+
+log_print(paste(
+  "Samlet køretid:",
+  round(difftime(Sys.time(), start_tid, units = "mins"), 2),
+  "minutter"
+))
 
 log_close()
 
