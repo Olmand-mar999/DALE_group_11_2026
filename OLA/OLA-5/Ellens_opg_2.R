@@ -345,9 +345,4 @@ log_print("Bilbasen scraper afsluttet")
 
 log_close()
 
-cat("Nye forhandlere:", nrow(nye_forhandlere), "\n")
-cat("Nye biler:", nrow(nye_biler), "\n")
-cat("Nye priser:", nrow(nye_priser), "\n")
-cat("Solgte biler:", nrow(solgte_priser), "\n")
-
 dbDisconnect(wc)
