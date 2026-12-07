@@ -247,7 +247,7 @@ if (nrow(nye_biler) > 0) {
 
 # Sortér prishistorikken og behold seneste registrering
 seneste_priser <- eksisterende_priser %>%
-  arrange(scraped_at) %>%
+  arrange(scraped_at, pris_id) %>%
   group_by(car_id) %>%
   slice_tail(n = 1) %>%
   ungroup()
