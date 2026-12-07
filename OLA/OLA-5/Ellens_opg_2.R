@@ -33,16 +33,18 @@ baseurl <- "https://www.bilbasen.dk/brugt/bil/vw?fuel=3&includeengroscvr=true&in
 log_print("Starter webscraping")
 log_print(paste("Base URL:", baseurl))
 
-
 options(chromote.headless = FALSE)
 browser_sesh <- ChromoteSession$new()
 
-side_url <- str_c(baseurl, 2)
-log_print(paste("Henter side:", side_url))
+alle_sider <- list() 
 
-browser_sesh$Page$navigate(side_url)
-Sys.sleep(sample(3:7,1,replace = F))
-side_data <- browser_sesh$Runtime$evaluate("document.documentElement.outerHTML")$result$value
+for (i in 1:100) {
+  side_url <- str_c(baseurl, i)
+  browser_sesh$Page$navigate(side_url)
+  Sys.sleep(sample(3:7,1,replace = F))
+  alle_sider[[i]] <- browser_sesh$Runtime$evaluate("document.documentElement.outerHTML")$result$value
+  print(str_c("Side ", i, " hentet"))
+}
 
 browser_sesh$close()
 
@@ -68,10 +70,11 @@ lav_df <- function(html_tekst) {
 }
 
 # Kør på alle sider og saml til én dataframe
-df_liste <- lav_df(side_data)
+df_liste <- lapply(alle_sider_fra_Bilbasen_VW, lav_df)
+bilbasen_df <- do.call(rbind, df_liste)
 
 # gem alle unikke biler
-bilbasen_df <- unique(df_liste)
+bilbasen_df <- unique(bilbasen_df)
 
 log_print(paste(
   "Antal unikke biler hentet:",
@@ -108,11 +111,10 @@ wc <- dbConnect(MariaDB(),
               host = "localhost",
               user = "root",
               password = "kurtwerner",
-              db = "bilbasen",
+              db = "bilbasen2",
               port = "3306")
 
 log_print("Databaseforbindelse oprettet")
-
 
 # ============================================================
 # 1. Hent det eksisterende data fra databasen
@@ -120,20 +122,17 @@ log_print("Databaseforbindelse oprettet")
 
 # Eksisterende forhandlere
 eksisterende_forhandlere <- dbGetQuery(wc, "
-  SELECT forhandler_id, logo_link
-  FROM forhandler
+  SELECT * FROM forhandler
 ")
 
 # Eksisterende biler
 eksisterende_biler <- dbGetQuery(wc, "
-  SELECT car_id
-  FROM biler
+  SELECT * FROM biler
 ")
 
 # Hele prishistorikken
 eksisterende_priser <- dbGetQuery(wc, "
-  SELECT car_id, pris, scraped_at, sold
-  FROM bil_priser
+  SELECT * FROM bil_priser
 ")
 
 
