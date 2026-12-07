@@ -16,3 +16,25 @@ processx_3.10.0
 Log Start Time: 2026-12-04 12:17:14.742044
 =========================================================================
 
+Warning message:
+In normalizePath(): path[1]="logs/bilbasen_2026-12-04_12-36-52.log": Den angivne fil blev ikke fundet
+
+Warning message:
+In path.expand(path)(): path[1]="logs/bilbasen_2026-12-04_12-36-52.log": Den angivne fil blev ikke fundet
+
+Warning message:
+In winslash(): path[1]="logs/bilbasen_2026-12-04_12-36-52.log": Den angivne fil blev ikke fundet
+
+Warning message:
+In mustWork(): path[1]="logs/bilbasen_2026-12-04_12-36-52.log": Den angivne fil blev ikke fundet
+
+
+NOTE: Log Print Time:  2026-12-04 12:37:07.379407
+NOTE: Elapsed Time: 19.8772651314735 mins
+
+Logfilens placering:
+C:\Users\Bruger\OneDrive\Dokumenter\Dataanalyse\R\DALE_group_11_2026\logs\bilbasen_2026-12-04_12-36-52.log
+
+NOTE: Log Print Time:  2026-12-04 12:37:07.385279
+NOTE: Elapsed Time: 0.00587201118469238 secs
+
