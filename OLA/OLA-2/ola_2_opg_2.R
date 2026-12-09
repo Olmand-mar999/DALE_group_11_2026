@@ -120,7 +120,7 @@ coef(model_DI)
 coef(model_DST)
 
 # Indikatorernes værdier for det kvartal, som skal forudsiges
-ny <- fti[fti$Kvartal == as.Date("2026-07-01"), ]
+ny <- fti[fti$Kvartal == as.Date("2026-10-01"), ]
 ny
 
 # Forudsigelse af den årlige realvækst i kvartalet med hver model
