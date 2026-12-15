@@ -1,6 +1,6 @@
 ###############################################################################
 #  OLA 5 – Opgave 3: Spørgeskema og Cumulative Link Models
-#  Gruppe 11 – Ellen, Emma, Marcus og Yusuf
+#  Gruppe 11 – Ellen, Emma, Marcus
 #
 #  Spørgsmål: "Hvordan ser du mulighederne for at låne penge til din virksomhed?"
 #
@@ -64,11 +64,11 @@ baggrund <- function(antal_lodrette = 12, farve = "#EBC9C5") {
 # fileEncoding = "latin1" sørger for, at æ, ø og å bliver læst korrekt.
 # check.names = FALSE beholder de originale kolonnenavne med mellemrum.
 #
-# Data hentes direkte fra gruppens GitHub (mappen OLA/OLA-5), så alle i
+# Data hentes direkte fra gruppens GitHub (mappen Dataset/), så alle i
 # gruppen bruger præcis den samme fil og ikke skal downloade den først.
 # "raw.githubusercontent.com" giver selve filen i stedet for GitHub-siden.
 url <- paste0("https://raw.githubusercontent.com/Olmand-mar999/DALE_group_11_2026/",
-              "main/OLA/OLA-5/regnskaber_industri_transport_byg_5_25000_ansatte_anonym.csv")
+              "main/Dataset/regnskaber_industri_transport_byg_5_25000_ansatte_anonym.csv")
 
 df <- tryCatch(
   read.csv2(url, fileEncoding = "latin1", check.names = FALSE),
@@ -141,7 +141,7 @@ summary(data)   # hurtigt overblik: min, max, median og manglende værdier (NA)
 
 # factor() med levels sikrer, at søjlerne kommer i den rigtige rækkefølge
 # (ellers ville R sortere dem alfabetisk).
-antal  <- table(factor(data$svar_raa, levels = c(niveauer, "Ved ikke")))
+antal <- table(factor(data$svar_raa, levels = niveauer))
 andele <- prop.table(antal)     # antal -> andele (summer til 1)
 
 round(100 * andele, 1)          # andele i procent med 1 decimal
@@ -159,7 +159,7 @@ baggrund()
 # Trin 3: de rigtige søjler tegnes oven på baggrunden (add = TRUE)
 bp <- barplot(100 * andele,
               add    = TRUE,
-              col    = farver,  # farve pr. søjle
+              col = farver[niveauer],  # farve pr. søjle
               border = NA,      # ingen kant om søjlerne
               ylim   = c(0, 55),
               las    = 1,       # vandrette tal på y-aksen
@@ -457,92 +457,92 @@ mtext("Gns. soliditetsgrad efter svar (positive = Gode/Meget gode, negative = D�
 mtext(kilde, side = 1, adj = 0, line = 5.2, cex = 0.7, col = "#6B4334")
 
 
-# =============================================================================
-# 4. SIDEQUEST – LÅNEMULIGHEDS-BEREGNER
-# =============================================================================
-# Funktionen bruger den endelige model (m5) til at forudsige, hvordan en
-# virksomhed med de valgte egenskaber vil svare på spørgsmålet.
-# Den returnerer sandsynligheden for hvert svar og tegner et søjlediagram.
-
-laaneberegner <- function(ansatte, aktiver) {   # aktiver i mio. kr.
-  
-  # 1) Lav en "ny virksomhed" med samme variabelnavne som i modellen
-  ny <- data.frame(
-    log_ansatte = log(ansatte),            # modellen bruger log(ansatte)
-    log_balance = log(aktiver * 1000)      # balancen er i 1.000 kr. i data
-  )
-  
-  # 2) predict() giver sandsynligheden for hvert af de fem svar
-  p <- predict(m5, newdata = ny, type = "prob")$fit[1, ]
-  names(p) <- niveauer
-  
-  # 3) Tegn resultatet
-  par(mar = c(5.5, 5, 5, 1), xpd = FALSE)
-  barplot(100 * p, col = NA, border = NA, axes = FALSE, names.arg = "", ylim = c(0, 100))
-  baggrund()
-  bp <- barplot(100 * p, add = TRUE, col = farver[niveauer], border = NA,
-                las = 1, ylim = c(0, 100), cex.names = 0.9)
-  title(ylab = "Sandsynlighed (%)", xlab = "Forudsagt svar")
-  text(bp, 100 * p, paste0(format(round(100 * p, 1), decimal.mark = ","), " %"),
-       pos = 3, offset = 0.4, cex = 0.85, col = "#3B2620")
-  title(paste0("Mest sandsynlige svar: ", niveauer[which.max(p)]),
-        adj = 0, line = 2.6, cex.main = 1.1, col.main = "#3B2620")
-  mtext(paste0(ansatte, " ansatte · aktiver ", format(aktiver, decimal.mark = ","), " mio. kr."),
-        side = 3, adj = 0, line = 1.2, cex = 0.85, col = "#6B4334")
-  mtext(paste(kilde, "· model m5"), side = 1, adj = 0, line = 4.3, cex = 0.7, col = "#6B4334")
-  
-  round(p, 3)   # returnér sandsynlighederne
-}
-
-# ---- Prøv beregneren --------------------------------------------------------
-laaneberegner(ansatte = 6,   aktiver = 4)     # lille virksomhed
-laaneberegner(ansatte = 16,  aktiver = 11)    # typisk virksomhed
-laaneberegner(ansatte = 250, aktiver = 350)   # stor virksomhed
-
-# Interaktiv udgave med skydeknapper: se filen "beregner_app.R"
-
-
-# ---- Relevante lånemuligheder -----------------------------------------------
-# Ud fra modellens forudsigelse (p) og virksomhedens profil vurderes, hvilke
-# finansieringsformer der er mest oplagte.
-# OBS: Reglerne er vores egen enkle tommelfingerregel og IKKE en del af CLM-modellen.
-# Banken laver altid sin egen kreditvurdering.
-# Kilder: EIFO's produktark (Vækstkaution, Vækstlån, Soliditetslån), PwC om banklån.
-laanemuligheder <- function(p, ansatte, soliditet, sektor) {
-  pos     <- unname(p["Gode"] + p["Meget gode"])   # sandsynlighed for et positivt svar
-  smv     <- ansatte <= 250                # EIFO's SMV-grænse
-  lav_sol <- soliditet < 30
-  
-  # 3 = Oplagt, 2 = Kan være relevant, 1 = Mindre relevant
-  niveau <- c(
-    "Banklån"            = ifelse(pos >= 0.6, 3, ifelse(pos >= 0.4, 2, 1)),
-    "Kassekredit"        = ifelse(pos >= 0.6, 3, 2),
-    "Leasing"            = ifelse(lav_sol | sektor %in% c("Transport", "Byggeri"), 3, 2),
-    "Factoring"          = ifelse(pos < 0.6 | lav_sol, 2, 1),
-    "EIFO Vækstkaution"  = ifelse(!smv, 1, ifelse(pos < 0.75, 3, 2)),
-    "EIFO Vækstlån"      = ifelse(pos < 0.6, 3, 2),
-    "EIFO Soliditetslån" = ifelse(smv & lav_sol, 3, 1)
-  )
-  beskrivelse <- c(
-    "Banklån"            = "Lån til en bestemt investering med faste afdrag",
-    "Kassekredit"        = "Fleksibel kredit til den daglige drift",
-    "Leasing"            = "Leje af biler/maskiner – aktivet er selv sikkerheden",
-    "Factoring"          = "Salg af ubetalte fakturaer – penge med det samme",
-    "EIFO Vækstkaution"  = "Staten kautionerer for en del af banklånet (op til 250 ansatte)",
-    "EIFO Vækstlån"      = "Lån fra EIFO sammen med banken til vækstinvesteringer",
-    "EIFO Soliditetslån" = "Styrker egenkapitalen, banken medfinansierer min. 50 % (op til 250 ansatte)"
-  )
-  vurdering <- c("Mindre relevant", "Kan være relevant", "Oplagt")[niveau]
-  
-  res <- data.frame(Lånetype = names(niveau), Vurdering = vurdering,
-                    Hvad = beskrivelse[names(niveau)], niveau = niveau,
-                    row.names = NULL, check.names = FALSE)
-  res <- res[order(-res$niveau), ]   # de mest oplagte først
-  res$niveau <- NULL
-  res
-}
-
-# Eksempel: lille byggefirma
-p_lille <- laaneberegner(ansatte = 6, aktiver = 4)
-laanemuligheder(p_lille, ansatte = 6, soliditet = 25, sektor = "Byggeri")
-
+# # =============================================================================
+# # 4. SIDEQUEST – LÅNEMULIGHEDS-BEREGNER
+# # =============================================================================
+# # Funktionen bruger den endelige model (m5) til at forudsige, hvordan en
+# # virksomhed med de valgte egenskaber vil svare på spørgsmålet.
+# # Den returnerer sandsynligheden for hvert svar og tegner et søjlediagram.
+# 
+# laaneberegner <- function(ansatte, aktiver) {   # aktiver i mio. kr.
+#   
+#   # 1) Lav en "ny virksomhed" med samme variabelnavne som i modellen
+#   ny <- data.frame(
+#     log_ansatte = log(ansatte),            # modellen bruger log(ansatte)
+#     log_balance = log(aktiver * 1000)      # balancen er i 1.000 kr. i data
+#   )
+#   
+#   # 2) predict() giver sandsynligheden for hvert af de fem svar
+#   p <- predict(m5, newdata = ny, type = "prob")$fit[1, ]
+#   names(p) <- niveauer
+#   
+#   # 3) Tegn resultatet
+#   par(mar = c(5.5, 5, 5, 1), xpd = FALSE)
+#   barplot(100 * p, col = NA, border = NA, axes = FALSE, names.arg = "", ylim = c(0, 100))
+#   baggrund()
+#   bp <- barplot(100 * p, add = TRUE, col = farver[niveauer], border = NA,
+#                 las = 1, ylim = c(0, 100), cex.names = 0.9)
+#   title(ylab = "Sandsynlighed (%)", xlab = "Forudsagt svar")
+#   text(bp, 100 * p, paste0(format(round(100 * p, 1), decimal.mark = ","), " %"),
+#        pos = 3, offset = 0.4, cex = 0.85, col = "#3B2620")
+#   title(paste0("Mest sandsynlige svar: ", niveauer[which.max(p)]),
+#         adj = 0, line = 2.6, cex.main = 1.1, col.main = "#3B2620")
+#   mtext(paste0(ansatte, " ansatte · aktiver ", format(aktiver, decimal.mark = ","), " mio. kr."),
+#         side = 3, adj = 0, line = 1.2, cex = 0.85, col = "#6B4334")
+#   mtext(paste(kilde, "· model m5"), side = 1, adj = 0, line = 4.3, cex = 0.7, col = "#6B4334")
+#   
+#   round(p, 3)   # returnér sandsynlighederne
+# }
+# 
+# # ---- Prøv beregneren --------------------------------------------------------
+# laaneberegner(ansatte = 6,   aktiver = 4)     # lille virksomhed
+# laaneberegner(ansatte = 16,  aktiver = 11)    # typisk virksomhed
+# laaneberegner(ansatte = 250, aktiver = 350)   # stor virksomhed
+# 
+# # Interaktiv udgave med skydeknapper: se filen "beregner_app.R"
+# 
+# 
+# # ---- Relevante lånemuligheder -----------------------------------------------
+# # Ud fra modellens forudsigelse (p) og virksomhedens profil vurderes, hvilke
+# # finansieringsformer der er mest oplagte.
+# # OBS: Reglerne er vores egen enkle tommelfingerregel og IKKE en del af CLM-modellen.
+# # Banken laver altid sin egen kreditvurdering.
+# # Kilder: EIFO's produktark (Vækstkaution, Vækstlån, Soliditetslån), PwC om banklån.
+# laanemuligheder <- function(p, ansatte, soliditet, sektor) {
+#   pos     <- unname(p["Gode"] + p["Meget gode"])   # sandsynlighed for et positivt svar
+#   smv     <- ansatte <= 250                # EIFO's SMV-grænse
+#   lav_sol <- soliditet < 30
+#   
+#   # 3 = Oplagt, 2 = Kan være relevant, 1 = Mindre relevant
+#   niveau <- c(
+#     "Banklån"            = ifelse(pos >= 0.6, 3, ifelse(pos >= 0.4, 2, 1)),
+#     "Kassekredit"        = ifelse(pos >= 0.6, 3, 2),
+#     "Leasing"            = ifelse(lav_sol | sektor %in% c("Transport", "Byggeri"), 3, 2),
+#     "Factoring"          = ifelse(pos < 0.6 | lav_sol, 2, 1),
+#     "EIFO Vækstkaution"  = ifelse(!smv, 1, ifelse(pos < 0.75, 3, 2)),
+#     "EIFO Vækstlån"      = ifelse(pos < 0.6, 3, 2),
+#     "EIFO Soliditetslån" = ifelse(smv & lav_sol, 3, 1)
+#   )
+#   beskrivelse <- c(
+#     "Banklån"            = "Lån til en bestemt investering med faste afdrag",
+#     "Kassekredit"        = "Fleksibel kredit til den daglige drift",
+#     "Leasing"            = "Leje af biler/maskiner – aktivet er selv sikkerheden",
+#     "Factoring"          = "Salg af ubetalte fakturaer – penge med det samme",
+#     "EIFO Vækstkaution"  = "Staten kautionerer for en del af banklånet (op til 250 ansatte)",
+#     "EIFO Vækstlån"      = "Lån fra EIFO sammen med banken til vækstinvesteringer",
+#     "EIFO Soliditetslån" = "Styrker egenkapitalen, banken medfinansierer min. 50 % (op til 250 ansatte)"
+#   )
+#   vurdering <- c("Mindre relevant", "Kan være relevant", "Oplagt")[niveau]
+#   
+#   res <- data.frame(Lånetype = names(niveau), Vurdering = vurdering,
+#                     Hvad = beskrivelse[names(niveau)], niveau = niveau,
+#                     row.names = NULL, check.names = FALSE)
+#   res <- res[order(-res$niveau), ]   # de mest oplagte først
+#   res$niveau <- NULL
+#   res
+# }
+# 
+# # Eksempel: lille byggefirma
+# p_lille <- laaneberegner(ansatte = 6, aktiver = 4)
+# laanemuligheder(p_lille, ansatte = 6, soliditet = 25, sektor = "Byggeri")
+# 
