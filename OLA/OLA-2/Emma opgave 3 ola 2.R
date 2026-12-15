@@ -24,6 +24,18 @@
 #   [ , ] vælger rækker (før kommaet) og kolonner (efter kommaet)
 #   ~    "forklaret ved", fx vækst ~ tillid
 ################################################################################
+#HViS jeg ønsker og indhente data fra statistikbankens api^
+
+url <- "https://api.statbank.dk/v1/data/NKN1/CSV?TRANSAKT=P31S14D&PRISENHED=LKV_M&Tid=*&S%C3%86SON=Y"
+tal <- read.csv2(url, na.strings = "..")
+tail(tal)
+
+x <- tal$INDHOLD
+vaekst <- c()
+for (i in 5:length(x)) {
+  vaekst[i] <- (x[i] / x[i - 4] - 1) * 100
+}
+tail(vaekst, 1)   
 
 
 # 1. PAKKER ====================================================================
